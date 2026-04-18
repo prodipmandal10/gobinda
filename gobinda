@@ -1,0 +1,213 @@
+#!/bin/bash
+
+# --- 🪄 MAGIC DOS2UNIX AUTO-FIX (Anti-Shake/Blink) ---
+if grep -q $'\r' "$0"; then
+    echo -e "\e[33m[*] Fixing Windows Line Endings automatically...\e[0m"
+    sed -i 's/\r$//' "$0"
+    exec bash "$0" "$@"
+fi
+
+# Colors
+GREEN="\e[32m"
+RED="\e[31m"
+BLUE="\e[34m"
+YELLOW="\e[33m"
+CYAN="\e[36m"
+MAGENTA="\e[35m"
+RESET="\e[0m"
+
+# Auto Install basic requirements
+for pkg in unzip zip curl wget rclone python3-pip dos2unix; do
+    if ! command -v $pkg &> /dev/null; then
+        sudo apt-get install $pkg -y > /dev/null 2>&1
+    fi
+done
+
+# Install gdown
+if ! command -v gdown &> /dev/null; then
+    sudo pip3 install gdown --break-system-packages > /dev/null 2>&1 || sudo pip3 install gdown > /dev/null 2>&1
+fi
+
+while true; do
+    clear
+    echo -e "${YELLOW}=====================================================${RESET}"
+    echo -e "${MAGENTA}              👑 MADE BY PRODIP 👑               ${RESET}"
+    echo -e "${YELLOW}=====================================================${RESET}"
+    echo -e "${GREEN}    🌟 SAAS SERVER MANAGEMENT MASTER (NGINX PRO) 🌟    ${RESET}"
+    echo -e "${BLUE}=====================================================${RESET}"
+    echo -e "${CYAN}1) 🛠️ INITIAL SETUP (Auto Fix Nginx & Remove Apache)${RESET}"
+    echo -e "${CYAN}2) 🌐 SETUP DOMAIN (Supports Multiple Websites)${RESET}"
+    echo -e "${CYAN}3) 📊 SERVER HEALTH CHECK (Live Status)${RESET}"
+    echo -e "${BLUE}-----------------------------------------------------${RESET}"
+    echo -e "${CYAN}4) 📂 SHOW ALL PROJECTS (Running Websites)${RESET}"
+    echo -e "${CYAN}5) 🚀 INSTALL SAAS PROJECT (Manual / Auto Drive)${RESET}"
+    echo -e "${CYAN}6) 💾 BACKUP A SPECIFIC PROJECT (To GDrive)${RESET}"
+    echo -e "${RED}7) 🗑️ DELETE A PROJECT (Remove Website)${RESET}"
+    echo -e "${YELLOW}8) ⚙️ INSTALL & SETUP RCLONE (Auto)${RESET}"
+    echo -e "${CYAN}9) 🛡️ ADD SECURITY (Auto Update & Firewall)${RESET}"
+    echo -e "${YELLOW}10) ⏰ SET AUTO NIGHTLY BACKUP (11:00 PM)${RESET}"
+    echo -e "${GREEN}11) 🔒 AUTO SSL (HTTPS) SETUP (Certbot)${RESET}"
+    echo -e "${MAGENTA}12) 🔑 CHANGE DB ADMIN PASSWORD (Live)${RESET}"
+    echo -e "${YELLOW}13) 📝 FILE EXPLORER & EDITOR (Live Code Edit)${RESET}"
+    echo -e "${CYAN}14) 🗄️ MYSQL DB MANAGER (Tree View, Create & Drop)${RESET}"
+    echo -e "${RED}15) 🚑 DISASTER RECOVERY (Manual / Auto Drive)${RESET}"
+    echo -e "${GREEN}16) 🕵️‍♂️ DB CREDENTIAL FINDER (Smart Search)${RESET}"
+    echo -e "${RED}0) ❌ EXIT${RESET}"
+    echo -e "${BLUE}=====================================================${RESET}"
+    
+    read -p "Select an option [0-16]: " raw_choice
+    choice=$(echo "$raw_choice" | tr -cd '0-9')
+    if [ -z "$choice" ]; then choice="99"; fi
+
+    case $choice in
+        1)
+            echo -e "\n${YELLOW}[*] INITIAL SERVER SETUP...${RESET}"
+            sudo systemctl stop apache2 2>/dev/null
+            sudo systemctl disable apache2 2>/dev/null
+            sudo apt-get purge apache2* -y > /dev/null 2>&1
+            sudo apt update -y
+            sudo apt install nginx mysql-server php php-fpm php-mysql zip unzip curl wget -y
+            sudo mysql -e "CREATE USER IF NOT EXISTS 'admin'@'localhost' IDENTIFIED WITH mysql_native_password BY '12345'; GRANT ALL PRIVILEGES ON *.* TO 'admin'@'localhost' WITH GRANT OPTION; FLUSH PRIVILEGES;"
+            sudo usermod -aG www-data $USER
+            sudo chown -R $USER:www-data /var/www/html/
+            sudo chmod -R 775 /var/www/html/
+            sudo rm -f /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
+            sudo systemctl enable nginx && sudo systemctl restart nginx
+            echo -e "${GREEN}[+] Setup Complete!${RESET}"
+            read -p "Press Enter to return..."
+            ;;
+
+        2)
+            echo -e "\n${YELLOW}[*] SETUP DOMAIN${RESET}"
+            read -p "Enter the project folder name: " PROJ_DIR
+            if [ -d "/var/www/html/$PROJ_DIR" ]; then
+                read -p "Enter your Domain Name: " DOMAIN_NAME
+                DOMAIN_NAME=$(echo "$DOMAIN_NAME" | tr -d ' ')
+                CONF_FILE="/etc/nginx/sites-available/${DOMAIN_NAME}"
+                PHP_SOCK=$(find /var/run/php/ -name "php*-fpm.sock" | head -n 1)
+                sudo bash -c "cat > $CONF_FILE" <<EOF
+server {
+    listen 80;
+    server_name $DOMAIN_NAME www.$DOMAIN_NAME;
+    root /var/www/html/$PROJ_DIR;
+    index index.php index.html;
+    location / { try_files \$uri \$uri/ /index.php?\$query_string; }
+    location ~ \.php$ { include snippets/fastcgi-php.conf; fastcgi_pass unix:$PHP_SOCK; }
+}
+EOF
+                sudo ln -sf "$CONF_FILE" /etc/nginx/sites-enabled/
+                sudo systemctl restart nginx
+                echo -e "${GREEN}[+] Domain Linked!${RESET}"
+            else echo -e "${RED}[-] Folder not found!${RESET}"; fi
+            read -p "Press Enter to return..."
+            ;;
+
+        3)
+            echo -e "\n${YELLOW}[*] SERVER HEALTH CHECK${RESET}"
+            systemctl is-active --quiet nginx && echo -e "🌐 Nginx: ${GREEN}🟢 RUNNING${RESET}" || echo -e "🌐 Nginx: ${RED}🔴 STOPPED${RESET}"
+            systemctl is-active --quiet mysql && echo -e "🗄️ MySQL: ${GREEN}🟢 RUNNING${RESET}" || echo -e "🗄️ MySQL: ${RED}🔴 STOPPED${RESET}"
+            uptime -p
+            read -p "Press Enter to return..."
+            ;;
+
+        4) ls -d /var/www/html/*/ | awk -F/ '{print "👉 " $(NF-1)}'; read -p "Press Enter to return..."; ;;
+
+        5)
+            echo -e "\n${YELLOW}[*] INSTALL SAAS PROJECT${RESET}"
+            echo -e "1) ☁️ Auto Download (Google Drive Link)"
+            echo -e "2) 📂 Manual Path (Already on Server)"
+            read -p "Select [1-2]: " M_CHOICE
+            
+            TEMP_ZIP="/tmp/temp_proj.zip"
+            if [ "$M_CHOICE" == "1" ]; then
+                read -p "Enter Google Drive Link: " LINK
+                FILE_ID=$(echo "$LINK" | sed -E 's/.*\/d\/([a-zA-Z0-9_-]+).*/\1/')
+                gdown "https://drive.google.com/uc?id=$FILE_ID" -O "$TEMP_ZIP"
+            else
+                read -p "Enter Full Path of ZIP file: " MANUAL_PATH
+                if [ -f "$MANUAL_PATH" ]; then cp "$MANUAL_PATH" "$TEMP_ZIP"; else echo "File Not Found!"; continue; fi
+            fi
+
+            if [ -f "$TEMP_ZIP" ]; then
+                read -p "Enter NEW folder name: " NEW_DIR
+                sudo mkdir -p "/var/www/html/$NEW_DIR"
+                sudo unzip -q -o "$TEMP_ZIP" -d "/var/www/html/$NEW_DIR"
+                sudo chown -R $USER:www-data "/var/www/html/$NEW_DIR"
+                sudo chmod -R 775 "/var/www/html/$NEW_DIR"
+                
+                # DB Auto Detect & Restore logic
+                if [ -f "/var/www/html/$NEW_DIR/database_backup.sql" ]; then
+                     echo -e "${YELLOW}[*] Restoring Database...${RESET}"
+                     read -p "Enter DB Name to create: " NEW_DB_NAME
+                     sudo mysql -e "CREATE DATABASE IF NOT EXISTS \`$NEW_DB_NAME\`;"
+                     sudo mysql -e "GRANT ALL PRIVILEGES ON \`$NEW_DB_NAME\`.* TO 'admin'@'localhost';"
+                     sudo sed -i 's/DEFINER=[^*]*\*/\*/g' "/var/www/html/$NEW_DIR/database_backup.sql"
+                     sudo mysql "$NEW_DB_NAME" < "/var/www/html/$NEW_DIR/database_backup.sql"
+                     sudo rm -f "/var/www/html/$NEW_DIR/database_backup.sql"
+                     echo -e "${GREEN}[+] DB Restored!${RESET}"
+                fi
+                sudo rm -f "$TEMP_ZIP"
+                echo -e "${GREEN}[+] SaaS Installed!${RESET}"
+            fi
+            read -p "Press Enter to return..."
+            ;;
+
+        6)
+            echo -e "\n${YELLOW}[*] BACKUP TO GDRIVE${RESET}"
+            read -p "Enter project folder: " F_NAME
+            if [ -d "/var/www/html/$F_NAME" ]; then
+                DATE=$(date +"%d-%b-%Y")
+                sudo mysqldump --all-databases > "/var/www/html/$F_NAME/database_backup.sql"
+                cd "/var/www/html/$F_NAME" && sudo zip -r -q "/tmp/${F_NAME}_$DATE.zip" .
+                rclone copy "/tmp/${F_NAME}_$DATE.zip" gdrive:Server_Backups/
+                sudo rm "/var/www/html/$F_NAME/database_backup.sql" "/tmp/${F_NAME}_$DATE.zip"
+                echo -e "${GREEN}[+] Backup Done!${RESET}"
+            fi
+            read -p "Press Enter to return..."
+            ;;
+
+        11)
+            echo -e "\n${YELLOW}[*] AUTO SSL SETUP${RESET}"
+            read -p "Domain Name: " SSL_DOMAIN
+            read -p "Email: " SSL_EMAIL
+            sudo apt install certbot python3-certbot-nginx -y
+            sudo certbot --nginx -d "$SSL_DOMAIN" -d "www.$SSL_DOMAIN" --non-interactive --agree-tos -m "$SSL_EMAIL" --redirect
+            read -p "Press Enter to return..."
+            ;;
+
+        15)
+            echo -e "\n${MAGENTA}[*] 🚑 DISASTER RECOVERY${RESET}"
+            echo -e "1) ☁️ Auto Restore from Drive Link"
+            echo -e "2) 📂 Manual Restore from Local ZIP"
+            read -p "Select [1-2]: " D_CHOICE
+            
+            REC_ZIP="/tmp/recovery.zip"
+            if [ "$D_CHOICE" == "1" ]; then
+                read -p "Enter Drive Link: " LINK
+                FILE_ID=$(echo "$LINK" | sed -E 's/.*\/d\/([a-zA-Z0-9_-]+).*/\1/')
+                gdown "https://drive.google.com/uc?id=$FILE_ID" -O "$REC_ZIP"
+            else
+                read -p "Enter Full Path of Backup ZIP: " M_PATH
+                if [ -f "$M_PATH" ]; then cp "$M_PATH" "$REC_ZIP"; else echo "File Not Found!"; continue; fi
+            fi
+
+            if [ -f "$REC_ZIP" ]; then
+                read -p "Enter Folder Name to Restore: " R_DIR
+                sudo mkdir -p "/var/www/html/$R_DIR"
+                sudo unzip -q -o "$REC_ZIP" -d "/var/www/html/$R_DIR"
+                if [ -f "/var/www/html/$R_DIR/database_backup.sql" ]; then
+                    read -p "Enter DB Name: " R_DB
+                    sudo mysql -e "CREATE DATABASE IF NOT EXISTS \`$R_DB\`;"
+                    sudo mysql "$R_DB" < "/var/www/html/$R_DIR/database_backup.sql"
+                    sudo rm -f "/var/www/html/$R_DIR/database_backup.sql"
+                fi
+                sudo rm -f "$REC_ZIP"
+                echo -e "${GREEN}[+] Recovery Complete!${RESET}"
+            fi
+            read -p "Press Enter to return..."
+            ;;
+
+        0) exit 0 ;;
+        *) echo -e "${RED}Invalid!${RESET}"; sleep 1; ;;
+    esac
+done
