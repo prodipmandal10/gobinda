@@ -585,6 +585,7 @@ BACKUP_EOF
                 echo -e "${BLUE}-----------------------------------------------------${RESET}"
                 echo -e "${CYAN}N) ➕ Create New Database${RESET}"
                 echo -e "${RED}D) 🗑️ Drop/Delete a Database${RESET}"
+                echo -e "${MAGENTA}S) 📜 VIEW FULL SCHEMA FOR AI (Copy & Paste to AI)${RESET}"
                 echo -e "${YELLOW}👉 Type a ${GREEN}Table Number [1-$((COUNTER-1))]${YELLOW} to Manage its Data & Structure${RESET}"
                 echo -e "${RED}0) 🔙 Go Back to Main Menu${RESET}"
 
@@ -599,6 +600,35 @@ BACKUP_EOF
                     sudo mysql -e "GRANT ALL PRIVILEGES ON \`$NEW_DB\`.* TO 'admin'@'localhost'; FLUSH PRIVILEGES;"
                     echo -e "${GREEN}[+] Database '$NEW_DB' created successfully!${RESET}"
                     read -p "Press Enter to continue..."
+                
+                # --- NEW FEATURE: AI SCHEMA DUMP ---
+                elif [[ "$DB_CH" == "S" || "$DB_CH" == "s" ]]; then
+                    echo -e "\n${YELLOW}--- 📜 AI-Friendly Schema Generator ---${RESET}"
+                    read -p "Enter Database Name (from the list above): " SCHEMA_DB
+                    DB_EXISTS=$(sudo mysql -N -e "SHOW DATABASES LIKE '$SCHEMA_DB';")
+                    if [ -n "$DB_EXISTS" ]; then
+                        clear
+                        echo -e "${GREEN}=====================================================${RESET}"
+                        echo -e "${MAGENTA} 🤖 DATABASE SCHEMA FOR AI: $SCHEMA_DB ${RESET}"
+                        echo -e "${GREEN}=====================================================${RESET}"
+                        
+                        sudo mysql -N -e "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '$SCHEMA_DB' ORDER BY TABLE_NAME;" | awk '{
+                            if ($1 != prev) {
+                                print "\nTable: " $1;
+                                prev=$1;
+                            }
+                            print "  - " $2 " (" $3 ")";
+                        }'
+                        
+                        echo -e "\n${YELLOW}=====================================================${RESET}"
+                        echo -e "${CYAN}💡 You can now easily copy the text above and paste it to ChatGPT/Gemini!${RESET}"
+                        echo -e "${YELLOW}=====================================================${RESET}"
+                    else
+                        echo -e "${RED}[-] Database not found! Make sure you typed the exact name.${RESET}"
+                    fi
+                    read -p "Press Enter to continue..."
+                # -----------------------------------
+
                 elif [[ "$DB_CH" == "D" || "$DB_CH" == "d" ]]; then
                     read -p "Enter database name to DELETE: " DEL_DB
                     read -p "Type 'YES' to confirm: " CONFIRM
